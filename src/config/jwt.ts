@@ -1,12 +1,10 @@
 import jwt from 'jsonwebtoken';
 import { isNil } from 'lodash-es';
 
-import { getCryptr } from './cryptr.js';
-
 let secret: string;
 
-interface Payload extends jwt.JwtPayload {
-  data: string,
+interface Payload<T> extends jwt.JwtPayload {
+  data: T;
 }
 
 function getSecret() {
@@ -20,18 +18,14 @@ function getSecret() {
   return secret;
 }
 
-function sign(data: object, expiresIn?: string | number) {
-  return jwt.sign(<Payload>{
-    data: getCryptr().encrypt(JSON.stringify(data)),
-  }, getSecret(), {
-    expiresIn: expiresIn,
-  });
+function sign(data: object, expiresIn?: number) {
+  return jwt.sign({ data }, getSecret(), { expiresIn });
 }
 
-function verify(token: string) {
-  const payload = <Payload>jwt.verify(token, getSecret());
-  const data = JSON.parse(getCryptr().decrypt(payload.data));
-  return data;
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function verify<T = any>(token: string): T {
+  const payload = <Payload<T>>jwt.verify(token, getSecret());
+  return payload.data;
 }
 
 export { sign, verify };

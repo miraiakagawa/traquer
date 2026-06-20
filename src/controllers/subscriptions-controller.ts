@@ -1,16 +1,29 @@
 import express, { NextFunction, Request, Response } from 'express';
 import createHttpError from 'http-errors';
+import { z } from 'zod';
 
 import Controller from './controller-interface.js';
 import Subscription from '../models/subscription.js';
 import User from '../models/user.js';
 import { authMiddleware, RequestWithUser } from '../middlewares/auth-middleware.js';
-import { clone } from 'lodash-es';
 
 const includeUserObj = {
   model: User,
   as: 'user',
 };
+
+const numericString = z.string().regex(/^\d+$/).transform(Number);
+const iataCode = z.string().regex(/^[A-Z]{3}$/);
+
+const subscriptionQuerySchema = z.object({
+  include: z.string().optional(),
+  userId: numericString.optional(),
+  routeFrom: iataCode.optional(),
+  routeTo: iataCode.optional(),
+  statusId: numericString.optional(),
+  seatId: numericString.optional(),
+  availabilityId: numericString.optional(),
+}).strict();
 
 class SubscriptionController implements Controller {
   public path = '/subscriptions';
@@ -30,14 +43,18 @@ class SubscriptionController implements Controller {
   public async get(request: Request, response: Response, next: NextFunction) {
     try {
       const user = (request as RequestWithUser).user;
-      const doInclude = (request.query.include as string || '').split(',').includes('user');
-      delete request.query.include;
-      if (!user.isAdmin && request.query.userId && parseInt(request.query.userId as string) !== user.id) {
+      const parsed = subscriptionQuerySchema.safeParse(request.query);
+      if (!parsed.success) {
+        throw new createHttpError.BadRequest(parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; '));
+      }
+      const { include, ...filters } = parsed.data;
+      const doInclude = (include || '').split(',').includes('user');
+      if (!user.isAdmin && filters.userId !== undefined && filters.userId !== user.id) {
         response.json([]);
-      } else  {
-        const where = clone(request.query);
+      } else {
+        const where = { ...filters };
         if (!user.isAdmin) {
-          where.userId = (request as RequestWithUser).user.id.toString();
+          where.userId = user.id;
         }
         const result = await Subscription.findAll({
           include: doInclude ? includeUserObj : undefined,

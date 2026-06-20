@@ -1,4 +1,5 @@
 import express, { Request, Response, NextFunction } from 'express';
+import rateLimit from 'express-rate-limit';
 import EmailValidator from 'email-validator';
 import jwt from 'jsonwebtoken';
 
@@ -11,6 +12,14 @@ import { merge } from 'lodash-es';
 const VERIFICATION_TOKEN_EXPIRY = 60;
 const AUTH_TOKEN_EXPIRY = 60 * 60 * 24;
 
+const postAuthLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000,
+  limit: 5,
+  standardHeaders: 'draft-7',
+  legacyHeaders: false,
+  message: { message: 'Too many verification emails requested. Try again later.' },
+});
+
 class AuthController implements Controller {
   public path = '/auth';
   public router = express.Router();
@@ -21,7 +30,7 @@ class AuthController implements Controller {
 
   public initializeRoutes() {
     this.router.get(this.path, this.get);
-    this.router.post(this.path, this.post);
+    this.router.post(this.path, postAuthLimiter, this.post);
   }
 
   public async get(request: Request, response: Response, next: NextFunction) {
