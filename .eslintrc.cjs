@@ -12,5 +12,9 @@ module.exports = {
     'quotes': ['error', 'single', {
       'allowTemplateLiterals': true,
     }],
+    '@typescript-eslint/no-unused-vars': ['warn', {
+      'argsIgnorePattern': '^_',
+      'varsIgnorePattern': '^_',
+    }],
   },
 };
