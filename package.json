@@ -13,7 +13,7 @@
     "typecheck": "tsc --noEmit",
     "build": "npm run lint && npm run typecheck",
     "migrate": "node --loader ts-node/esm -r dotenv/config ./data/index.ts",
-    "start": "node --loader ts-node/esm ./src/index.ts",
+    "start": "node --loader ts-node/esm -r dotenv/config ./src/index.ts",
     "test": "echo \"No test specified\" && exit 0"
   },
   "author": "",
