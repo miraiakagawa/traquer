@@ -1,22 +1,29 @@
 import { NextFunction, Request, Response } from 'express';
-import createHttpError from 'http-errors';
+import createHttpError, { HttpError } from 'http-errors';
 import { DatabaseError, ValidationError } from 'sequelize';
 import jwt from 'jsonwebtoken';
 
-function errorHandler(error: Error, request: Request, response: Response, next: NextFunction) {
+function errorHandler(error: Error, request: Request, response: Response, _next: NextFunction) {
+  let httpError: HttpError;
   if (error instanceof jwt.TokenExpiredError) {
-    error = new createHttpError.Unauthorized('"Authorization: Bearer" token expired.');
+    httpError = new createHttpError.Unauthorized('"Authorization: Bearer" token expired.');
   } else if (error instanceof jwt.JsonWebTokenError) {
-    error = new createHttpError.Unauthorized('"Authorization: Bearer" token invalid.');
+    httpError = new createHttpError.Unauthorized('"Authorization: Bearer" token invalid.');
   } else if (error instanceof ValidationError) {
-    error = new createHttpError.BadRequest(error.message);
+    httpError = new createHttpError.BadRequest(error.message);
   } else if (error instanceof DatabaseError) {
-    error = new createHttpError.BadRequest(error.message);
+    httpError = new createHttpError.BadRequest(error.message);
+  } else if (createHttpError.isHttpError(error)) {
+    httpError = error;
+  } else {
+    httpError = new createHttpError.InternalServerError(error.message || 'Internal Server Error');
   }
-  if (process.env.NODE_ENV === 'production') {
-    delete error.stack;
+
+  const body: { message: string; stack?: string } = { message: httpError.message };
+  if (process.env.NODE_ENV !== 'production') {
+    body.stack = error.stack;
   }
-  next(error);
+  response.status(httpError.statusCode).json(body);
 }
 
 export default errorHandler;

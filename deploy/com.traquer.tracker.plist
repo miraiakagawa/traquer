@@ -1,0 +1,59 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  launchd LaunchAgent for the traquer ANA award-seat tracker.
+
+  Runs deploy/run-traquer.sh every 6 hours (and once at load), which refreshes ANA
+  availability into Postgres and emails subscribers about new openings.
+
+  Install (run from the repo root):
+    cp deploy/com.traquer.tracker.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.traquer.tracker.plist
+
+  Reload after editing:
+    launchctl unload ~/Library/LaunchAgents/com.traquer.tracker.plist
+    cp deploy/com.traquer.tracker.plist ~/Library/LaunchAgents/
+    launchctl load ~/Library/LaunchAgents/com.traquer.tracker.plist
+
+  Trigger once on demand (without waiting for the interval):
+    launchctl start com.traquer.tracker
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.traquer.tracker</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/makagawa/Local/Code/personal/traquer/deploy/run-traquer.sh</string>
+    </array>
+
+    <!-- Run every 6 hours (21600 seconds). -->
+    <key>StartInterval</key>
+    <integer>21600</integer>
+
+    <!-- Also run once when the agent is loaded / at login. -->
+    <key>RunAtLoad</key>
+    <true/>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <!-- Homebrew node on the mini (Apple Silicon). /usr/local/bin holds the OrbStack docker CLI. -->
+        <key>PATH</key>
+        <string>/opt/homebrew/bin:/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin</string>
+        <key>TRAQUER_NODE_BIN</key>
+        <string>/opt/homebrew/bin/node</string>
+        <key>POSTGRES_HOST</key>
+        <string>localhost</string>
+        <!-- Run in UTC: the award-seat dedup breaks in any non-UTC timezone (see run-traquer.sh). -->
+        <key>TZ</key>
+        <string>UTC</string>
+    </dict>
+
+    <key>StandardOutPath</key>
+    <string>/Users/makagawa/Local/Code/personal/traquer/logs/traquer.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>/Users/makagawa/Local/Code/personal/traquer/logs/traquer.err.log</string>
+</dict>
+</plist>

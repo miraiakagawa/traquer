@@ -69,10 +69,14 @@ async function insertData(data: any[], status: Status, seat: Seat, region: Regio
   const dates = data.shift();
   dates.shift();
   dates.shift();
-  await Promise.all(data.map(async (availabilityIds) => {
+  await Promise.all(data.map((availabilityIds) => {
     const routeFrom = availabilityIds.shift();
     const routeTo = availabilityIds.shift();
-    conditionalInsert(dates, availabilityIds, {
+    // Must return the promise so Promise.all (and therefore refreshData) waits for the writes
+    // to finish. Without this, inserts are fire-and-forget and the job resolves while rows are
+    // still pending — fine while a long-lived server keeps the connection open, but fatal for
+    // the standalone runner, which closes the connection and exits immediately after.
+    return conditionalInsert(dates, availabilityIds, {
       routeFrom: routeFrom,
       routeTo: routeTo,
       regionId: region.id,

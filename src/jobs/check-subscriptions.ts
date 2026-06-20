@@ -69,7 +69,9 @@ async function checkSubscriptions() {
     if (updates.length > 0) {
       totalUpdatesCount += updates.length;
       const sanitizedUpdates = await humanizeUpdates(updates);
-      send(user.email, '[traquer] New Updates on Award Seats', 'updates-found-template', {
+      // Must await: the standalone runner calls process.exit() as soon as this job resolves,
+      // which would kill an un-awaited (fire-and-forget) send before the SMTP request completes.
+      await send(user.email, '[traquer] New Updates on Award Seats', 'updates-found-template', {
         user: user,
         updatesCount: updates.length,
         updates: sanitizedUpdates,
